@@ -106,6 +106,27 @@ static const seat_t* seat(int p) {
   }
 }
 
+/* The seat tables use an 800x480 table in the panel's native landscape. When
+ * the host runs in portrait, the table is turned a quarter to match.
+ * table_frame() selects it; returns its rotation. */
+static int table_frame(void) {
+  const int32_t sw = g_api->screen_width(), sh = g_api->screen_height();
+  const int rot = sw < sh ? SUI_ROT_90 : SUI_ROT_0;
+  sui_frame(0, 0, sw, sh, rot);
+  return rot;
+}
+
+/* Selects the frame of p's tile: the seat on screen, rotated to face p. */
+static void seat_frame(int p) {
+  const seat_t* s = seat(p);
+  const int rot = table_frame();
+  int32_t ax, ay, bx, by;
+  sui_to_screen(s->x + 3, s->y + 3, &ax, &ay);
+  sui_to_screen(s->x + s->w - 4, s->y + s->h - 4, &bx, &by);
+  sui_frame(ax < bx ? ax : bx, ay < by ? ay : by, (ax < bx ? bx - ax : ax - bx) + 1,
+            (ay < by ? by - ay : ay - by) + 1, (s->rot + rot) & 3);
+}
+
 /* Pseudo-angle (0..3999) of a direction, counter-clockwise from "right",
  * with y pointing up. Monotonic in the real angle, no trig needed. */
 static int32_t pseudo_angle(int32_t x, int32_t y) {
@@ -241,8 +262,7 @@ static void step_badge(int dir) {
 /* ---- board ---- */
 
 static void tile(int p) {
-  const seat_t* s = seat(p);
-  sui_frame(s->x + 3, s->y + 3, s->w - 6, s->h - 6, s->rot);
+  seat_frame(p);
   const int32_t w = sui_width(), h = sui_height();
   const mtg_player_t* pl = &g_game.players[p];
   const int sel = p == g_game.selected, out = mtg_is_out(&g_game, p);
@@ -350,7 +370,7 @@ static void tile(int p) {
 
 static void board(void) {
   for (int p = 0; p < g_game.num_players; p++) tile(p);
-  sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), SUI_ROT_0);
+  table_frame();
   if (sui_button(340, TOP_H + 7, 120, BOT_Y - TOP_H - 14, S_MENU, 0)) {
     clear_badge();
     go(SCREEN_MENU);
@@ -391,8 +411,8 @@ static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const char* label
 
 static void detail(void) {
   const int p = g_detail_player;
-  const seat_t* s = seat(p);
-  sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), s->rot);
+  const int rot = table_frame();
+  sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), (seat(p)->rot + rot) & 3);
   const int32_t w = sui_width(), h = sui_height();
   char buf[32];
   player_name(buf, sizeof buf, p);
@@ -447,7 +467,8 @@ static void option_row(int32_t y, int32_t w, int32_t bh, const char* label) {
 }
 
 static void menu(void) {
-  const int32_t w = g_api->screen_width(), h = g_api->screen_height();
+  table_frame();
+  const int32_t w = sui_width(), h = sui_height();
   sui_text(STICKY_FONT_LARGE, 20, 14, S_MENU, STICKY_TEXT_BOLD);
   if (sui_button(w - 160, 6, 152, 46, S_BACK, 0)) go(SCREEN_BOARD);
 
