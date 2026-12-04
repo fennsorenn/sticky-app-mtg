@@ -51,7 +51,7 @@ int mtg_counter(const mtg_game_t* g, int player, mtg_counter_t c) {
 void mtg_add_poison(mtg_game_t* g, int player, int delta) { mtg_add_counter(g, player, MTG_POISON, delta); }
 
 void mtg_add_commander(mtg_game_t* g, int target, int source, int delta) {
-  if (!valid_player(g, target) || !valid_player(g, source) || target == source) return;
+  if (!valid_player(g, target) || !valid_player(g, source)) return;
   mtg_player_t* pl = &g->players[target];
   const int before = pl->commander[source];
   const int after = clamp(before + delta, 0, 255);

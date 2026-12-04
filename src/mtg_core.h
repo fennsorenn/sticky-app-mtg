@@ -77,7 +77,8 @@ void mtg_add_poison(mtg_game_t* g, int player, int delta);
 
 /* Commander damage from `source`'s commander to `target`. Positive damage is
  * also life loss (as in the rules); undoing (negative) gives the life back.
- * Clamped to 0..255; a player cannot damage themselves. */
+ * Clamped to 0..255. source == target is allowed: a player can be hit by
+ * their own commander (e.g. after it was stolen). */
 void mtg_add_commander(mtg_game_t* g, int target, int source, int delta);
 
 /* Markers. Setting a holder takes it from whoever had it; MTG_NOBODY clears. */

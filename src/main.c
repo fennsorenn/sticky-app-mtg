@@ -116,15 +116,35 @@ static int table_frame(void) {
   return rot;
 }
 
+typedef struct rect {
+  int32_t x, y, w, h;
+} rect_t;
+
+/* Rect spanned by two corner points, in either order. */
+static rect_t span(int32_t ax, int32_t ay, int32_t bx, int32_t by) {
+  rect_t r = {ax < bx ? ax : bx, ay < by ? ay : by, (ax < bx ? bx - ax : ax - bx) + 1,
+              (ay < by ? by - ay : ay - by) + 1};
+  return r;
+}
+
+/* Screen rect of p's seat, shrunk by inset. Leaves the table frame selected. */
+static rect_t seat_screen(int p, int32_t inset) {
+  const seat_t* s = seat(p);
+  table_frame();
+  int32_t ax, ay, bx, by;
+  sui_to_screen(s->x + inset, s->y + inset, &ax, &ay);
+  sui_to_screen(s->x + s->w - 1 - inset, s->y + s->h - 1 - inset, &bx, &by);
+  return span(ax, ay, bx, by);
+}
+
+/* Rotation that faces the player at seat p. */
+static int seat_rot(int p) { return (seat(p)->rot + table_frame()) & 3; }
+
 /* Selects the frame of p's tile: the seat on screen, rotated to face p. */
 static void seat_frame(int p) {
-  const seat_t* s = seat(p);
-  const int rot = table_frame();
-  int32_t ax, ay, bx, by;
-  sui_to_screen(s->x + 3, s->y + 3, &ax, &ay);
-  sui_to_screen(s->x + s->w - 4, s->y + s->h - 4, &bx, &by);
-  sui_frame(ax < bx ? ax : bx, ay < by ? ay : by, (ax < bx ? bx - ax : ax - bx) + 1,
-            (ay < by ? by - ay : ay - by) + 1, (s->rot + rot) & 3);
+  const int rot = seat_rot(p);
+  const rect_t r = seat_screen(p, 3);
+  sui_frame(r.x, r.y, r.w, r.h, rot);
 }
 
 /* Pseudo-angle (0..3999) of a direction, counter-clockwise from "right",
@@ -207,7 +227,8 @@ static int flow(badge_t* b, int n, int32_t x0, int32_t w, int32_t y, int dir) {
 static int collect_badges(int p, badge_t* b, int* top_n) {
   const mtg_player_t* pl = &g_game.players[p];
   int n = 0, opp[MTG_MAX_PLAYERS];
-  const int nopp = opponents_left_to_right(p, opp);
+  int nopp = opponents_left_to_right(p, opp);
+  opp[nopp++] = p; /* own commander last */
   for (int i = 0; i < nopp; i++) {
     if (!pl->commander[opp[i]]) continue;
     b[n].kind = BADGE_CMD, b[n].idx = (uint8_t)opp[i];
@@ -409,24 +430,60 @@ static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const char* label
   return delta;
 }
 
+/* One cell of the commander damage map: damage to p from s's commander. */
+static void cmd_cell(int p, int s, rect_t r) {
+  char name[8];
+  player_name(name, sizeof name, s);
+  sui_rect(r.x, r.y, r.w, r.h, s == p ? 5 : 2, 1); /* own seat: bold */
+  int32_t ax = r.x + 4, ay = r.y + 26, aw = r.w - 8, ah = r.h - 30;
+  if (r.h < 80) { /* thin cell: name left of the buttons */
+    const int32_t nw = g_api->text_width(STICKY_FONT_NORMAL, name, STICKY_TEXT_BOLD) + 16;
+    sui_text(STICKY_FONT_NORMAL, r.x + 8, r.y + (r.h - g_api->line_height(STICKY_FONT_NORMAL)) / 2, name,
+             STICKY_TEXT_BOLD);
+    ax += nw, aw -= nw, ay = r.y + 4, ah = r.h - 8;
+  } else {
+    sui_text(STICKY_FONT_NORMAL, r.x + 8, r.y + 4, name, STICKY_TEXT_BOLD);
+  }
+  const int value = g_game.players[p].commander[s];
+  char num[8];
+  num[0] = '\0';
+  sui_cat_int(num, sizeof num, value);
+  const int32_t lh = g_api->line_height(STICKY_FONT_LARGE);
+  int d = 0;
+  if (aw >= ah) { /* - value + in a row */
+    const int32_t bw = ah < aw / 3 ? ah : aw / 3;
+    if (sui_button(ax, ay, bw, ah, "-", 0)) d = -1;
+    if (sui_button(ax + aw - bw, ay, bw, ah, "+", 0)) d = 1;
+    sui_text_centered(STICKY_FONT_LARGE, ax + aw / 2, ay + (ah - lh) / 2, num, STICKY_TEXT_BOLD);
+  } else { /* + over value over - */
+    const int32_t bh = aw < ah / 3 ? aw : ah / 3;
+    if (sui_button(ax, ay, aw, bh, "+", 0)) d = 1;
+    if (sui_button(ax, ay + ah - bh, aw, bh, "-", 0)) d = -1;
+    sui_text_centered(STICKY_FONT_LARGE, ax + aw / 2, ay + (ah - lh) / 2, num, STICKY_TEXT_BOLD);
+  }
+  if (d) mtg_add_commander(&g_game, p, s, d), changed();
+}
+
 static void detail(void) {
-  const int p = g_detail_player;
-  const int rot = table_frame();
-  sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), (seat(p)->rot + rot) & 3);
+  const int p = g_detail_player, n = g_game.num_players;
+  /* all seats on screen, before selecting this screen's frame */
+  rect_t seats[MTG_MAX_PLAYERS];
+  for (int s = 0; s < n; s++) seats[s] = seat_screen(s, 0);
+  const int rot = seat_rot(p);
+  sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), rot);
   const int32_t w = sui_width(), h = sui_height();
   char buf[32];
   player_name(buf, sizeof buf, p);
   sui_text(STICKY_FONT_LARGE, 20, 14, buf, STICKY_TEXT_BOLD);
   if (sui_button(w - 160, 6, 152, 46, S_DONE, SUI_BOLD)) go(SCREEN_BOARD);
 
-  int opp[MTG_MAX_PLAYERS];
-  const int nopp = opponents_left_to_right(p, opp);
-  /* rows: life + counters (column 1), commander damage + markers (column 2) */
-  const int rows1 = 1 + MTG_NUM_COUNTERS, rows2 = nopp + 1;
+  /* life + counters in rows; commander damage as a map of the table seen from
+   * this player's seat; marker buttons below the map */
+  const int rows1 = 1 + MTG_NUM_COUNTERS;
   const int two_cols = w > h;
-  const int rows = two_cols ? rows1 : rows1 + rows2;
   const int32_t top = 60, col_w = two_cols ? (w - 60) / 2 : w - 40;
-  int32_t rh = (h - top - 10) / rows - ROW_GAP;
+  /* portrait: rows stay compact so the map gets the height */
+  int32_t rh = two_cols ? (h - top - 10) / rows1 - ROW_GAP : 50;
   if (rh > 64) rh = 64;
 
   int32_t x = 20, y = top;
@@ -438,17 +495,23 @@ static void detail(void) {
     if (d) mtg_add_counter(&g_game, p, (mtg_counter_t)c, d), changed();
   }
   if (two_cols) x = 40 + col_w, y = top;
-  else y += rh + ROW_GAP;
-  /* commander damage, opponents in the order this player sees them */
-  for (int i = 0; i < nopp; i++) {
-    buf[0] = '\0';
-    sui_cat(buf, sizeof buf, S_COMMANDER " ");
-    player_name(buf + sui_strlen(buf), (int)sizeof buf - sui_strlen(buf), opp[i]);
-    d = stepper(x, y, col_w, rh, buf, g_game.players[p].commander[opp[i]], 0);
-    if (d) mtg_add_commander(&g_game, p, opp[i], d), changed();
-    y += rh + ROW_GAP;
+  else y += rh + ROW_GAP + 4;
+
+  const int32_t lh = g_api->line_height(STICKY_FONT_NORMAL);
+  sui_text(STICKY_FONT_NORMAL, x, y, S_CMD_DAMAGE, STICKY_TEXT_BOLD);
+  const int32_t my = y + lh + 4, mh = h - 10 - rh - ROW_GAP - my;
+  for (int s = 0; s < n; s++) {
+    /* seat corners in this screen's frame, scaled into the map */
+    int32_t u0, v0, u1, v1;
+    sui_to_local(seats[s].x, seats[s].y, &u0, &v0);
+    sui_to_local(seats[s].x + seats[s].w - 1, seats[s].y + seats[s].h - 1, &u1, &v1);
+    rect_t c = span(x + u0 * col_w / w, my + v0 * mh / h, x + u1 * col_w / w, my + v1 * mh / h);
+    c.x += 3, c.y += 3, c.w -= 6, c.h -= 6;
+    cmd_cell(p, s, c);
   }
+
   /* markers: tap to take, tap again to drop */
+  y = h - 10 - rh;
   const int32_t mw = (col_w - ROW_GAP) / 2;
   for (int m = 0; m < MTG_NUM_MARKERS; m++) {
     const int held = mtg_marker_holder(&g_game, (mtg_marker_t)m) == p;

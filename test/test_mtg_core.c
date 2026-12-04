@@ -72,8 +72,9 @@ static void test_commander_damage(void) {
   CHECK(g.players[1].commander[0] == 4 && g.players[1].life == 36);
   mtg_add_commander(&g, 1, 0, -10); /* clamp at 0 gives back only what was applied */
   CHECK(g.players[1].commander[0] == 0 && g.players[1].life == 40);
-  mtg_add_commander(&g, 1, 1, 5); /* self damage ignored */
-  CHECK(g.players[1].commander[1] == 0);
+  mtg_add_commander(&g, 1, 1, 5); /* own commander counts too */
+  CHECK(g.players[1].commander[1] == 5 && g.players[1].life == 35);
+  mtg_add_commander(&g, 1, 1, -5);
   mtg_add_commander(&g, 2, 3, 21);
   CHECK(mtg_is_out(&g, 2)); /* 21 from one commander, life still 19 */
   mtg_add_commander(&g, 3, 0, 20);

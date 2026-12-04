@@ -21,6 +21,7 @@
 #define S_MONARCH "Monarch"
 #define S_INITIATIVE "Initiative"
 #define S_COMMANDER "Kommandeur"
+#define S_CMD_DAMAGE "Kommandeurschaden"
 #define S_OUT "RAUS"
 #else
 #define S_PLAYER_PREFIX "P"
@@ -41,6 +42,7 @@
 #define S_MONARCH "Monarch"
 #define S_INITIATIVE "Initiative"
 #define S_COMMANDER "Commander"
+#define S_CMD_DAMAGE "Commander damage"
 #define S_OUT "OUT"
 #endif
 
