@@ -11,11 +11,12 @@
  * Board input:
  * - tap a tile to select the player; on the selected tile the left third is
  *   -1 life and the right third +1
- * - non-zero counters show as badges; tap a badge to select it, then UP/DOWN
- *   or a swipe up/down (as seen by that player) changes it
+ * - non-zero counters show as badges; tap a badge to select it, then UP/DOWN,
+ *   a swipe up/down (as seen by that player) or a circle (clockwise = up)
+ *   changes it. Gestures work anywhere on the screen
  * - a selected monarch/initiative badge: tap another tile to hand it over,
  *   UP/DOWN pass it around the table
- * - swipe up/down on a tile without a selected badge changes life
+ * - without a selected badge they change the selected player's life
  * - long press opens the player's details; Action or the menu button the menu
  */
 #include <sticky_api.h>
@@ -351,19 +352,6 @@ static void tile(int p) {
     go(SCREEN_DETAIL);
     return;
   }
-  const int swipe = sui_swipe_in(0, 0, w, h), turn = sui_rotate_in(0, 0, w, h);
-  if (swipe == STICKY_SWIPE_UP || swipe == STICKY_SWIPE_DOWN || turn) {
-    const int d = turn ? turn : (swipe == STICKY_SWIPE_UP ? 1 : -1); /* clockwise = up */
-    if (g_sel_kind != BADGE_NONE && g_sel_player == p) {
-      step_badge(d);
-    } else {
-      clear_badge();
-      mtg_select(&g_game, p);
-      mtg_add_life(&g_game, p, d);
-      changed();
-    }
-    return;
-  }
   if (!sui_tap_in(0, 0, w, h)) return;
 
   /* a selected marker goes to the player whose tile is tapped */
@@ -608,6 +596,36 @@ static void mtg_pause(void) {
   if (g_dirty) save();
 }
 
+/* One step up/down from the side buttons, a swipe or a circle. Where on the
+ * screen a gesture happens does not matter. */
+static void step(int d) {
+  if (g_screen == SCREEN_DETAIL) {
+    mtg_add_life(&g_game, g_detail_player, d);
+    changed();
+  } else if (g_screen == SCREEN_BOARD) {
+    if (g_sel_kind != BADGE_NONE) {
+      step_badge(d);
+    } else {
+      mtg_add_life_selected(&g_game, d);
+      changed();
+    }
+  }
+}
+
+/* Up/down of a swipe as seen by the player it acts on (the selected one, or
+ * the one whose details are open). 0 for sideways swipes. */
+static int swipe_step(const sticky_event_t* ev) {
+  sui_begin(g_api, ev);
+  if (g_screen == SCREEN_DETAIL) {
+    const int rot = table_frame();
+    sui_frame(0, 0, g_api->screen_width(), g_api->screen_height(), (seat(g_detail_player)->rot + rot) & 3);
+  } else {
+    seat_frame(g_sel_kind != BADGE_NONE ? g_sel_player : g_game.selected);
+  }
+  const int dir = sui_swipe_dir();
+  return dir == STICKY_SWIPE_UP ? 1 : dir == STICKY_SWIPE_DOWN ? -1 : 0;
+}
+
 static void mtg_event(const sticky_event_t* ev) {
   if (ev->type == STICKY_EV_BUTTON) {
     if (ev->code == STICKY_BTN_ACTION) {
@@ -615,18 +633,16 @@ static void mtg_event(const sticky_event_t* ev) {
       go(g_screen == SCREEN_BOARD ? SCREEN_MENU : SCREEN_BOARD);
       return;
     }
-    const int d = ev->code == STICKY_BTN_UP ? 1 : -1;
-    if (g_screen == SCREEN_DETAIL) {
-      mtg_add_life(&g_game, g_detail_player, d);
-      changed();
-    } else if (g_screen == SCREEN_BOARD) {
-      if (g_sel_kind != BADGE_NONE) {
-        step_badge(d);
-      } else {
-        mtg_add_life_selected(&g_game, d);
-        changed();
-      }
-    }
+    step(ev->code == STICKY_BTN_UP ? 1 : -1);
+    return;
+  }
+  if (ev->type == STICKY_EV_ROTATE) {
+    step(ev->code == STICKY_ROTATE_CW ? 1 : -1);
+    return;
+  }
+  if (ev->type == STICKY_EV_SWIPE) {
+    const int d = swipe_step(ev);
+    if (d) step(d);
     return;
   }
   sui_begin(g_api, ev);
