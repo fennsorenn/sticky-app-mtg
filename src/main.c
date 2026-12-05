@@ -13,7 +13,8 @@
  *   -1 life and the right third +1
  * - non-zero counters show as badges; tap a badge to select it, then UP/DOWN,
  *   a swipe up/down (as seen by that player) or a circle (clockwise = up)
- *   changes it. Gestures work anywhere on the screen
+ *   changes it. Gestures work anywhere on the screen; with two fingers
+ *   they step by 10
  * - a selected monarch/initiative badge: tap another tile to hand it over,
  *   UP/DOWN pass it around the table
  * - without a selected badge they change the selected player's life
@@ -252,7 +253,7 @@ static void step_badge(int dir) {
       break;
     case BADGE_MARKER:
       /* the badge travels with the marker and stays selected */
-      g_sel_player = mtg_pass_marker(&g_game, (mtg_marker_t)g_sel_idx, dir);
+      g_sel_player = mtg_pass_marker(&g_game, (mtg_marker_t)g_sel_idx, dir > 0 ? 1 : -1); /* one seat */
       mtg_select(&g_game, g_sel_player);
       break;
     default:
@@ -636,13 +637,15 @@ static void mtg_event(const sticky_event_t* ev) {
     step(ev->code == STICKY_BTN_UP ? 1 : -1);
     return;
   }
+  /* gestures with two fingers step by 10 */
+  const int amount = ev->fingers >= 2 ? 10 : 1;
   if (ev->type == STICKY_EV_ROTATE) {
-    step(ev->code == STICKY_ROTATE_CW ? 1 : -1);
+    step(ev->code == STICKY_ROTATE_CW ? amount : -amount);
     return;
   }
   if (ev->type == STICKY_EV_SWIPE) {
     const int d = swipe_step(ev);
-    if (d) step(d);
+    if (d) step(d * amount);
     return;
   }
   sui_begin(g_api, ev);
