@@ -61,7 +61,8 @@ def chevron(dx):
 
 
 ICONS = {
-    "POISON": union(circle(0.5, 0.63, 0.31), poly([(0.5, 0.03), (0.21, 0.58), (0.79, 0.58)])),
+    # circle with a vertical line through it, as Magic marks poison
+    "POISON": union(minus(circle(0.5, 0.5, 0.36), circle(0.5, 0.5, 0.23)), rect(0.43, 0.02, 0.57, 0.98)),
     "TAX": union(minus(circle(0.5, 0.5, 0.47), circle(0.5, 0.5, 0.35)),
                  rect(0.43, 0.27, 0.57, 0.73), rect(0.27, 0.43, 0.73, 0.57)),
     "SPEED": union(chevron(0.0), chevron(0.36)),
