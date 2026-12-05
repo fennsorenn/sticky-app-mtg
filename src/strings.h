@@ -24,6 +24,7 @@
 #define S_CMD_DAMAGE "Kommandeurschaden"
 #define S_OUT "RAUS"
 #define S_NAME "Name"
+#define S_STARTS "Beginnt"
 #else
 #define S_PLAYER_PREFIX "P"
 #define S_PLAYERS "Players"
@@ -46,6 +47,7 @@
 #define S_CMD_DAMAGE "Commander damage"
 #define S_OUT "OUT"
 #define S_NAME "Name"
+#define S_STARTS "Starts"
 #endif
 
 #endif /* MTG_STRINGS_H */

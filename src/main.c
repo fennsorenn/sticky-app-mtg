@@ -44,6 +44,9 @@ static int g_dirty; /* unsaved changes */
 static char g_names[MTG_MAX_PLAYERS][NAME_MAX + 1];
 static int g_rename_player = -1;
 
+/* Picked at random on a new game and marked on its tile until the next input. */
+static int g_start_player = -1;
+
 /* ---- persistence ---- */
 
 static void save(void) {
@@ -427,6 +430,12 @@ static void tile(int p) {
                           num, STICKY_TEXT_BOLD | (cs ? STICKY_TEXT_WHITE : 0u));
       }
     }
+    if (p == g_start_player) { /* inverted label in the top right corner */
+      const int32_t lw = g_api->text_width(BADGE_FONT, S_STARTS, STICKY_TEXT_BOLD) + 16;
+      sui_fill(w - TILE_PAD - lw, TILE_PAD, lw, BADGE_H, 1);
+      sui_text(BADGE_FONT, w - TILE_PAD - lw + 8, TILE_PAD + (BADGE_H - g_api->line_height(BADGE_FONT)) / 2, S_STARTS,
+               STICKY_TEXT_BOLD | STICKY_TEXT_WHITE);
+    }
     if (out) {
       const int32_t ow = g_api->text_width(STICKY_FONT_LARGE, S_OUT, STICKY_TEXT_BOLD);
       sui_fill(w - TILE_PAD - ow - 16, num_top, ow + 16, BADGE_H, 1);
@@ -683,20 +692,25 @@ static void menu(void) {
     }
   }
   y += bh + gap;
-  /* seating applies right away, also to a running game */
-  option_row(y, w, bh, S_SEATING4);
-  static const char* const kLayouts[] = {"2-2", "1-2-1"};
-  const int32_t lw = 2 * bw + gap;
-  for (int i = 0; i < 2; i++) {
-    if (sui_button(w - 20 - (2 - i) * (lw + gap) + gap, y, lw, bh, kLayouts[i],
-                   g_game.layout4 == i ? SUI_SELECTED : 0)) {
-      g_game.layout4 = (uint8_t)i;
-      changed();
+  /* seating: only 4 players have a choice; applies right away, also to a running game */
+  if (g_menu_players == 4) {
+    option_row(y, w, bh, S_SEATING4);
+    static const char* const kLayouts[] = {"2-2", "1-2-1"};
+    const int32_t lw = 2 * bw + gap;
+    for (int i = 0; i < 2; i++) {
+      if (sui_button(w - 20 - (2 - i) * (lw + gap) + gap, y, lw, bh, kLayouts[i],
+                     g_game.layout4 == i ? SUI_SELECTED : 0)) {
+        g_game.layout4 = (uint8_t)i;
+        changed();
+      }
     }
+    y += bh + gap;
   }
-  y += bh + 2 * gap;
+  y += gap;
   if (sui_button(20, y, w - 40, h - y - 20 < 90 ? h - y - 20 : 90, S_NEW_GAME, SUI_BOLD)) {
     mtg_new_game(&g_game, g_menu_players, g_menu_life);
+    /* the moment of the tap is random enough for a start player */
+    g_start_player = (int)((g_api->millis() ^ (g_api->time_now() * 2654435761u)) % (uint32_t)g_game.num_players);
     clear_badge();
     save();
     go(SCREEN_BOARD);
@@ -763,6 +777,11 @@ static int swipe_step(const sticky_event_t* ev) {
 }
 
 static void mtg_event(const sticky_event_t* ev) {
+  /* any input ends the start player mark (the input itself still counts) */
+  if (g_start_player >= 0 && ev->type != STICKY_EV_TEXT) {
+    g_start_player = -1;
+    g_api->request_redraw(STICKY_REDRAW_FAST);
+  }
   if (ev->type == STICKY_EV_BUTTON) {
     if (ev->code == STICKY_BTN_ACTION) {
       clear_badge();
