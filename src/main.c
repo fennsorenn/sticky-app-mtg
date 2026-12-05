@@ -20,6 +20,7 @@
  * - without a selected badge they change the selected player's life
  * - long press opens the player's details; Action or the menu button the menu
  */
+#include <stddef.h>
 #include <sticky_api.h>
 #include <sticky_ui.h>
 
@@ -37,6 +38,12 @@ static int g_menu_players = 4;
 static int g_menu_life = 40;
 static int g_dirty; /* unsaved changes */
 
+/* Player names typed on the OS keyboard; empty = the default "S1".."S5".
+ * Kept apart from the game, so a new game keeps them. */
+#define NAME_MAX 16 /* bytes of UTF-8 */
+static char g_names[MTG_MAX_PLAYERS][NAME_MAX + 1];
+static int g_rename_player = -1;
+
 /* ---- persistence ---- */
 
 static void save(void) {
@@ -50,6 +57,11 @@ static void load(void) {
     mtg_new_game(&g_game, 4, 40);
   g_menu_players = g_game.num_players;
   g_menu_life = g_game.start_life;
+  const int names_ok = g_api->kv_get("names", g_names, sizeof g_names) == (int32_t)sizeof g_names;
+  for (int p = 0; p < MTG_MAX_PLAYERS; p++) {
+    if (!names_ok) g_names[p][0] = '\0';
+    g_names[p][NAME_MAX] = '\0';
+  }
 }
 
 static void changed(void) {
@@ -64,8 +76,22 @@ static void go(int screen) {
 
 static void player_name(char* buf, int cap, int p) {
   buf[0] = '\0';
+  if (g_names[p][0]) {
+    sui_cat(buf, cap, g_names[p]);
+    return;
+  }
   sui_cat(buf, cap, S_PLAYER_PREFIX);
   sui_cat_int(buf, cap, p + 1);
+}
+
+/* The keyboard functions were appended to the API: only newer hosts have them. */
+static int has_keyboard(void) {
+  return g_api->size >= offsetof(sticky_api_t, text_result) + sizeof(g_api->text_result) && g_api->text_input;
+}
+
+static void rename_player(int p, int quarter_turns) {
+  if (!has_keyboard()) return;
+  if (g_api->text_input(S_NAME, g_names[p], NAME_MAX, (uint32_t)quarter_turns) == 0) g_rename_player = p;
 }
 
 /* ---- seating ---- */
@@ -568,6 +594,11 @@ static void detail(void) {
   char buf[32];
   player_name(buf, sizeof buf, p);
   sui_text(STICKY_FONT_LARGE, 20, 14, buf, STICKY_TEXT_BOLD);
+  if (has_keyboard()) { /* tap the name to type a new one */
+    const int32_t nw = g_api->text_width(STICKY_FONT_LARGE, buf, STICKY_TEXT_BOLD);
+    sui_fill(20, 14 + g_api->line_height(STICKY_FONT_LARGE) + 2, nw, 2, 1);
+    if (sui_tap_in(0, 0, 20 + nw + 30, 56)) rename_player(p, seat_rot(p));
+  }
   if (sui_button(w - 160, 6, 152, 46, S_DONE, SUI_BOLD)) go(SCREEN_BOARD);
 
   /* life + counters in rows; commander damage as a map of the table seen from
@@ -741,6 +772,18 @@ static void mtg_event(const sticky_event_t* ev) {
     step(ev->code == STICKY_BTN_UP ? 1 : -1);
     return;
   }
+  if (ev->type == STICKY_EV_TEXT) { /* the keyboard closed */
+    if (ev->code == 1 && g_rename_player >= 0) {
+      char name[NAME_MAX + 1];
+      g_api->text_result(name, sizeof name);
+      g_names[g_rename_player][0] = '\0';
+      sui_cat(g_names[g_rename_player], NAME_MAX + 1, name);
+      g_api->kv_set("names", g_names, sizeof g_names);
+    }
+    g_rename_player = -1;
+    go(g_screen);
+    return;
+  }
   /* gestures with two fingers step by 10 */
   const int amount = ev->fingers >= 2 ? 10 : 1;
   if (ev->type == STICKY_EV_ROTATE) {
@@ -779,6 +822,7 @@ static const sticky_app_t g_app = {
 
 STICKY_APP_ENTRY {
   g_api = api;
-  if (api->version < 1 || api->size < sizeof(sticky_api_t)) return 0;
+  /* everything up to lang is required; the keyboard is optional (has_keyboard) */
+  if (api->version < 1 || api->size < offsetof(sticky_api_t, lang) + sizeof(api->lang)) return 0;
   return &g_app;
 }
