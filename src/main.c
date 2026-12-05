@@ -167,12 +167,79 @@ static void view_seats(int p, rect_t* out, int32_t* vw, int32_t* vh) {
   }
 }
 
+/* Compresses one axis of the view into schematic units: every interval
+ * between seat edges where a seat starts or ends counts 10 units, the rest
+ * (the strip around the menu button) 2, whatever its size on screen. */
+static void compress_axis(rect_t* r, int n, int horizontal) {
+  int32_t b[2 * MTG_MAX_PLAYERS], nb = 0;
+  for (int i = 0; i < n; i++) {
+    const int32_t lo = horizontal ? r[i].x : r[i].y, hi = lo + (horizontal ? r[i].w : r[i].h);
+    for (int k = 0; k < 2; k++) {
+      const int32_t v = k ? hi : lo;
+      int j = 0;
+      while (j < nb && b[j] != v) j++;
+      if (j == nb) b[nb++] = v;
+    }
+  }
+  for (int i = 1; i < nb; i++) /* sort */
+    for (int j = i; j > 0 && b[j - 1] > b[j]; j--) {
+      const int32_t t = b[j];
+      b[j] = b[j - 1], b[j - 1] = t;
+    }
+  int32_t pos[2 * MTG_MAX_PLAYERS];
+  pos[0] = 0;
+  for (int k = 0; k + 1 < nb; k++) {
+    int big = 0;
+    for (int i = 0; i < n; i++) {
+      const int32_t lo = horizontal ? r[i].x : r[i].y, hi = lo + (horizontal ? r[i].w : r[i].h);
+      big |= lo == b[k] || hi == b[k + 1];
+    }
+    pos[k + 1] = pos[k] + (big ? 10 : 2);
+  }
+  for (int i = 0; i < n; i++) {
+    int32_t* lo = horizontal ? &r[i].x : &r[i].y;
+    int32_t* len = horizontal ? &r[i].w : &r[i].h;
+    const int32_t hi = *lo + *len;
+    int a = 0, z = 0;
+    while (b[a] != *lo) a++;
+    while (b[z] != hi) z++;
+    *lo = pos[a], *len = pos[z] - pos[a];
+  }
+}
+
+/* The seats as p sees them, as a schematic in units (*gw x *gh): rows and
+ * columns of players are equally big. Changes the current frame. */
+static void schematic(int p, rect_t* out, int32_t* gw, int32_t* gh) {
+  int32_t vw, vh;
+  view_seats(p, out, &vw, &vh);
+  const int n = g_game.num_players;
+  compress_axis(out, n, 1);
+  compress_axis(out, n, 0);
+  *gw = *gh = 0;
+  for (int i = 0; i < n; i++) {
+    if (out[i].x + out[i].w > *gw) *gw = out[i].x + out[i].w;
+    if (out[i].y + out[i].h > *gh) *gh = out[i].y + out[i].h;
+  }
+}
+
 /* A view rect scaled into the map rect m, shrunk by gap on each side. */
 static rect_t map_cell(rect_t v, int32_t vw, int32_t vh, rect_t m, int32_t gap) {
-  rect_t c = span(m.x + v.x * m.w / vw, m.y + v.y * m.h / vh, m.x + (v.x + v.w - 1) * m.w / vw,
-                  m.y + (v.y + v.h - 1) * m.h / vh);
+  rect_t c = span(m.x + v.x * m.w / vw, m.y + v.y * m.h / vh, m.x + (v.x + v.w) * m.w / vw - 1,
+                  m.y + (v.y + v.h) * m.h / vh - 1);
   c.x += gap, c.y += gap, c.w -= 2 * gap, c.h -= 2 * gap;
   return c;
+}
+
+/* ---- detail selection ---- */
+
+/* The value UP/DOWN and gestures change on the details screen. */
+enum { DSEL_LIFE, DSEL_COUNTER, DSEL_CMD };
+static int g_dsel_kind = DSEL_LIFE, g_dsel_idx;
+
+static void open_detail(int p) {
+  g_detail_player = p;
+  g_dsel_kind = DSEL_LIFE;
+  go(SCREEN_DETAIL);
 }
 
 /* ---- badges ---- */
@@ -271,7 +338,7 @@ static void tile(int p) {
   const int np = g_game.num_players;
   rect_t view[MTG_MAX_PLAYERS];
   int32_t vw, vh;
-  view_seats(p, view, &vw, &vh);
+  schematic(p, view, &vw, &vh);
   seat_frame(p);
   const int32_t w = sui_width(), h = sui_height();
   const mtg_player_t* pl = &g_game.players[p];
@@ -282,15 +349,15 @@ static void tile(int p) {
   /* layout, identical in both passes */
   /* commander damage: a small map of the table in the lower right corner,
    * shown once there is any (or while one of its cells is selected) */
-  int show_map = g_sel_kind == BADGE_CMD && g_sel_player == p;
-  for (int s = 0; s < np; s++) show_map |= pl->commander[s] != 0;
-  rect_t map = {w - TILE_PAD, h - TILE_PAD, 0, 0};
-  if (show_map) {
-    map.w = w * 30 / 100 < 150 ? w * 30 / 100 : 150;
-    map.h = map.w * vh / vw;
-    if (map.h > h * 45 / 100) map.h = h * 45 / 100, map.w = map.h * vw / vh;
-    map.x = w - TILE_PAD - map.w, map.y = h - TILE_PAD - map.h;
-  }
+  const int show_map = 1;
+  /* a player cell is CELL px (bigger when this player sees the table upright,
+   * i.e. deeper than wide), shrunk if the tile is too small */
+  const int32_t cell = vh > vw ? 46 : 38;
+  rect_t map = {0, 0, vw * cell / 10, vh * cell / 10};
+  if (map.w > w * 40 / 100) map.h = map.h * (w * 40 / 100) / map.w, map.w = w * 40 / 100;
+  if (map.h > h * 60 / 100) map.w = map.w * (h * 60 / 100) / map.h, map.h = h * 60 / 100;
+  map.x = w - TILE_PAD - map.w, map.y = h - TILE_PAD - map.h;
+  const int32_t name_w = g_api->text_width(STICKY_FONT_LARGE, name, STICKY_TEXT_BOLD);
   badge_t b[MTG_NUM_COUNTERS + MTG_NUM_MARKERS];
   const int n = collect_badges(p, b);
   const int32_t bot_w = (show_map ? map.x - BADGE_GAP : w - TILE_PAD) - TILE_PAD;
@@ -326,7 +393,7 @@ static void tile(int p) {
       const int cs = g_sel_kind == BADGE_CMD && g_sel_player == p && g_sel_idx == s;
       if (cs) sui_fill(c.x, c.y, c.w, c.h, 1);
       else sui_rect(c.x, c.y, c.w, c.h, s == p ? 3 : 1, 1);
-      if (pl->commander[s]) {
+      {
         char num[6];
         num[0] = '\0';
         sui_cat_int(num, sizeof num, pl->commander[s]);
@@ -353,8 +420,7 @@ static void tile(int p) {
   if (sui_long_in(0, 0, w, h)) {
     mtg_select(&g_game, p);
     clear_badge();
-    g_detail_player = p;
-    go(SCREEN_DETAIL);
+    open_detail(p);
     return;
   }
   if (!sui_tap_in(0, 0, w, h)) return;
@@ -365,6 +431,12 @@ static void tile(int p) {
     clear_badge();
     mtg_select(&g_game, p);
     changed();
+    return;
+  }
+  if (sui_tap_in(0, 0, TILE_PAD + name_w + 10, TILE_PAD + BADGE_H + 10)) { /* the name */
+    mtg_select(&g_game, p);
+    clear_badge();
+    open_detail(p);
     return;
   }
   for (int s = 0; show_map && s < np; s++) {
@@ -416,9 +488,11 @@ static void board(void) {
 
 #define ROW_GAP 6
 
-/* One row: label, value, and -/+ buttons (+-big too, if big). Returns the delta tapped. */
+/* One row: label, value, and -/+ buttons (+-big too, if big). Returns the delta
+ * tapped; a tap elsewhere on the row sets *picked. A selected row is framed. */
 static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const uint32_t* icon, const char* label, int value,
-                   int big) {
+                   int big, int selected, int* picked) {
+  if (selected) sui_rect(x - 8, y - 3, w + 16, h + 6, 3, 1);
   const int32_t bw = h + 6, vw = 64;
   char num[12];
   num[0] = '\0';
@@ -446,12 +520,14 @@ static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const uint32_t* i
   const int32_t font =
       g_api->text_width(STICKY_FONT_LARGE, label, 0) <= bx - x - 8 ? STICKY_FONT_LARGE : STICKY_FONT_NORMAL;
   sui_text(font, x, y + (h - g_api->line_height(font)) / 2, label, 0);
+  if (!delta && sui_tap_in(x - 8, y, w + 16, h)) *picked = 1; /* buttons were checked first */
   return delta;
 }
 
 /* One cell of the commander damage map: damage to p from s's commander.
  * No label: the cell sits where s sits. */
 static void cmd_cell(int p, int s, rect_t r) {
+  const int selected = g_dsel_kind == DSEL_CMD && g_dsel_idx == s;
   sui_rect(r.x, r.y, r.w, r.h, s == p ? 5 : 2, 1); /* own seat: bold */
   const int32_t ax = r.x + 6, ay = r.y + 6, aw = r.w - 12, ah = r.h - 12;
   char num[8];
@@ -468,8 +544,17 @@ static void cmd_cell(int p, int s, rect_t r) {
     if (sui_button(ax, ay, aw, bh, "+", 0)) d = 1;
     if (sui_button(ax, ay + ah - bh, aw, bh, "-", 0)) d = -1;
   }
-  sui_text_centered(STICKY_FONT_LARGE, ax + aw / 2, ay + (ah - lh) / 2, num, STICKY_TEXT_BOLD);
-  if (d) mtg_add_commander(&g_game, p, s, d), changed();
+  /* the value; selected: inverted */
+  const int32_t vw = g_api->text_width(STICKY_FONT_LARGE, num, STICKY_TEXT_BOLD) + 16;
+  if (selected) sui_fill(ax + (aw - vw) / 2, ay + (ah - lh) / 2 - 4, vw, lh + 8, 1);
+  sui_text_centered(STICKY_FONT_LARGE, ax + aw / 2, ay + (ah - lh) / 2, num,
+                    STICKY_TEXT_BOLD | (selected ? STICKY_TEXT_WHITE : 0u));
+  if (d) {
+    mtg_add_commander(&g_game, p, s, d), changed();
+  } else if (sui_tap_in(r.x, r.y, r.w, r.h)) {
+    g_dsel_kind = DSEL_CMD, g_dsel_idx = s;
+    g_api->request_redraw(STICKY_REDRAW_FAST);
+  }
 }
 
 static void detail(void) {
@@ -477,7 +562,9 @@ static void detail(void) {
   /* the seats as p sees them; also selects p's full-screen frame */
   rect_t view[MTG_MAX_PLAYERS];
   int32_t w, h;
-  view_seats(p, view, &w, &h);
+  int32_t gw, gh;
+  schematic(p, view, &gw, &gh); /* also selects p's full-screen frame */
+  w = sui_width(), h = sui_height();
   char buf[32];
   player_name(buf, sizeof buf, p);
   sui_text(STICKY_FONT_LARGE, 20, 14, buf, STICKY_TEXT_BOLD);
@@ -493,12 +580,17 @@ static void detail(void) {
   if (rh > 64) rh = 64;
 
   int32_t x = 20, y = top;
-  int d = stepper(x, y, col_w, rh, 0, S_LIFE, g_game.players[p].life, 5);
+  int picked = 0;
+  int d = stepper(x, y, col_w, rh, 0, S_LIFE, g_game.players[p].life, 5, g_dsel_kind == DSEL_LIFE, &picked);
   if (d) mtg_add_life(&g_game, p, d), changed();
+  if (picked) g_dsel_kind = DSEL_LIFE, g_api->request_redraw(STICKY_REDRAW_FAST);
   for (int c = 0; c < MTG_NUM_COUNTERS; c++) {
     y += rh + ROW_GAP;
-    d = stepper(x, y, col_w, rh, kCounterIcons[c], kCounterNames[c], mtg_counter(&g_game, p, (mtg_counter_t)c), 0);
+    picked = 0;
+    d = stepper(x, y, col_w, rh, kCounterIcons[c], kCounterNames[c], mtg_counter(&g_game, p, (mtg_counter_t)c), 0,
+                g_dsel_kind == DSEL_COUNTER && g_dsel_idx == c, &picked);
     if (d) mtg_add_counter(&g_game, p, (mtg_counter_t)c, d), changed();
+    if (picked) g_dsel_kind = DSEL_COUNTER, g_dsel_idx = c, g_api->request_redraw(STICKY_REDRAW_FAST);
   }
   if (two_cols) x = 40 + col_w, y = top;
   else y += rh + ROW_GAP + 4;
@@ -507,7 +599,7 @@ static void detail(void) {
   sui_text(STICKY_FONT_NORMAL, x, y, S_CMD_DAMAGE, STICKY_TEXT_BOLD);
   const int32_t my = y + lh + 4, mh = h - 10 - rh - ROW_GAP - my;
   const rect_t map = {x, my, col_w, mh};
-  for (int s = 0; s < n; s++) cmd_cell(p, s, map_cell(view[s], w, h, map, 3));
+  for (int s = 0; s < n; s++) cmd_cell(p, s, map_cell(view[s], gw, gh, map, 3));
 
   /* markers: tap to take, tap again to drop */
   y = h - 10 - rh;
@@ -610,7 +702,10 @@ static void mtg_pause(void) {
  * screen a gesture happens does not matter. */
 static void step(int d) {
   if (g_screen == SCREEN_DETAIL) {
-    mtg_add_life(&g_game, g_detail_player, d);
+    const int p = g_detail_player;
+    if (g_dsel_kind == DSEL_COUNTER) mtg_add_counter(&g_game, p, (mtg_counter_t)g_dsel_idx, d);
+    else if (g_dsel_kind == DSEL_CMD) mtg_add_commander(&g_game, p, g_dsel_idx, d);
+    else mtg_add_life(&g_game, p, d);
     changed();
   } else if (g_screen == SCREEN_BOARD) {
     if (g_sel_kind != BADGE_NONE) {
