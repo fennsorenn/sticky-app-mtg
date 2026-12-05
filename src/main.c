@@ -23,6 +23,7 @@
 #include <sticky_api.h>
 #include <sticky_ui.h>
 
+#include "icons.h"
 #include "mtg_core.h"
 #include "strings.h"
 
@@ -184,11 +185,15 @@ static int g_sel_kind = BADGE_NONE, g_sel_idx, g_sel_player;
 static const char* const kCounterNames[MTG_NUM_COUNTERS] = {S_POISON, S_TAX,   S_SPEED,
                                                             S_ENERGY, S_EXPERIENCE, S_RAD};
 static const char* const kMarkerNames[MTG_NUM_MARKERS] = {S_MONARCH, S_INITIATIVE};
+static const uint32_t* const kCounterIcons[MTG_NUM_COUNTERS] = {kIconPoison, kIconTax,        kIconSpeed,
+                                                                kIconEnergy, kIconExperience, kIconRad};
+static const uint32_t* const kMarkerIcons[MTG_NUM_MARKERS] = {kIconMonarch, kIconInitiative};
 
 typedef struct badge {
   uint8_t kind, idx;
   int16_t x, y, w;
-  char label[24];
+  const uint32_t* icon;
+  char label[8]; /* the number, empty for markers */
 } badge_t;
 
 #define BADGE_H 38
@@ -208,7 +213,8 @@ static int flow(badge_t* b, int n, int32_t x0, int32_t w, int32_t y, int dir) {
   int rows = n ? 1 : 0;
   int32_t x = x0;
   for (int i = 0; i < n; i++) {
-    b[i].w = (int16_t)(g_api->text_width(BADGE_FONT, b[i].label, STICKY_TEXT_BOLD) + 20);
+    b[i].w = (int16_t)(8 + ICON_SIZE + 8 +
+                       (b[i].label[0] ? g_api->text_width(BADGE_FONT, b[i].label, STICKY_TEXT_BOLD) + 6 : 0));
     if (x > x0 && x + b[i].w > x0 + w) x = x0, y += dir * (BADGE_H + BADGE_GAP), rows++;
     b[i].x = (int16_t)x, b[i].y = (int16_t)y;
     x += b[i].w + BADGE_GAP;
@@ -223,18 +229,15 @@ static int collect_badges(int p, badge_t* b) {
   int n = 0;
   for (int c = 0; c < MTG_NUM_COUNTERS; c++) {
     if (!pl->counters[c]) continue;
-    b[n].kind = BADGE_COUNTER, b[n].idx = (uint8_t)c;
+    b[n].kind = BADGE_COUNTER, b[n].idx = (uint8_t)c, b[n].icon = kCounterIcons[c];
     b[n].label[0] = '\0';
-    sui_cat(b[n].label, sizeof b[n].label, kCounterNames[c]);
-    sui_cat(b[n].label, sizeof b[n].label, " ");
     sui_cat_int(b[n].label, sizeof b[n].label, pl->counters[c]);
     n++;
   }
   for (int m = 0; m < MTG_NUM_MARKERS; m++) {
     if (mtg_marker_holder(&g_game, (mtg_marker_t)m) != p) continue;
-    b[n].kind = BADGE_MARKER, b[n].idx = (uint8_t)m;
+    b[n].kind = BADGE_MARKER, b[n].idx = (uint8_t)m, b[n].icon = kMarkerIcons[m];
     b[n].label[0] = '\0';
-    sui_cat(b[n].label, sizeof b[n].label, kMarkerNames[m]);
     n++;
   }
   return n;
@@ -305,8 +308,9 @@ static void tile(int p) {
       const int bs = badge_selected(p, &b[i]);
       if (bs) sui_fill(b[i].x, b[i].y, b[i].w, BADGE_H, 1);
       else sui_rect(b[i].x, b[i].y, b[i].w, BADGE_H, 2, 1);
-      sui_text(BADGE_FONT, b[i].x + 10, b[i].y + (BADGE_H - g_api->line_height(BADGE_FONT)) / 2, b[i].label,
-               STICKY_TEXT_BOLD | (bs ? STICKY_TEXT_WHITE : 0u));
+      sui_bitmap(b[i].x + 8, b[i].y + (BADGE_H - ICON_SIZE) / 2, b[i].icon, ICON_SIZE, ICON_SIZE, 1, !bs);
+      sui_text(BADGE_FONT, b[i].x + 8 + ICON_SIZE + 6, b[i].y + (BADGE_H - g_api->line_height(BADGE_FONT)) / 2,
+               b[i].label, STICKY_TEXT_BOLD | (bs ? STICKY_TEXT_WHITE : 0u));
     }
     /* life, as large as the space allows */
     int32_t dh = num_bot - num_top - 8;
@@ -413,7 +417,8 @@ static void board(void) {
 #define ROW_GAP 6
 
 /* One row: label, value, and -/+ buttons (+-big too, if big). Returns the delta tapped. */
-static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, int value, int big) {
+static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const uint32_t* icon, const char* label, int value,
+                   int big) {
   const int32_t bw = h + 6, vw = 64;
   char num[12];
   num[0] = '\0';
@@ -433,6 +438,10 @@ static int stepper(int32_t x, int32_t y, int32_t w, int32_t h, const char* label
   if (big) {
     bx -= bw + ROW_GAP;
     if (sui_button(bx, y, bw, h, "-5", 0)) delta = -big;
+  }
+  if (icon) {
+    sui_bitmap(x, y + (h - ICON_SIZE) / 2, icon, ICON_SIZE, ICON_SIZE, 1, 1);
+    x += ICON_SIZE + 8;
   }
   const int32_t font =
       g_api->text_width(STICKY_FONT_LARGE, label, 0) <= bx - x - 8 ? STICKY_FONT_LARGE : STICKY_FONT_NORMAL;
@@ -484,11 +493,11 @@ static void detail(void) {
   if (rh > 64) rh = 64;
 
   int32_t x = 20, y = top;
-  int d = stepper(x, y, col_w, rh, S_LIFE, g_game.players[p].life, 5);
+  int d = stepper(x, y, col_w, rh, 0, S_LIFE, g_game.players[p].life, 5);
   if (d) mtg_add_life(&g_game, p, d), changed();
   for (int c = 0; c < MTG_NUM_COUNTERS; c++) {
     y += rh + ROW_GAP;
-    d = stepper(x, y, col_w, rh, kCounterNames[c], mtg_counter(&g_game, p, (mtg_counter_t)c), 0);
+    d = stepper(x, y, col_w, rh, kCounterIcons[c], kCounterNames[c], mtg_counter(&g_game, p, (mtg_counter_t)c), 0);
     if (d) mtg_add_counter(&g_game, p, (mtg_counter_t)c, d), changed();
   }
   if (two_cols) x = 40 + col_w, y = top;
