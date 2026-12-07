@@ -27,6 +27,7 @@
 #include "icons.h"
 #include "mtg_core.h"
 #include "strings.h"
+#include "icon.h"
 
 enum { SCREEN_BOARD, SCREEN_DETAIL, SCREEN_MENU };
 
@@ -837,6 +838,7 @@ static const sticky_app_t g_app = {
     .on_event = mtg_event,
     .on_draw = mtg_draw,
     .on_save = mtg_save_now,
+    .icon = kIcon,
 };
 
 STICKY_APP_ENTRY {
