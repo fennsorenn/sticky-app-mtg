@@ -1,0 +1,72 @@
+# Erste Schritte
+Der Lebenszähler verwaltet Leben, Marker und Kommandeurschaden für 2 bis 5 Spieler. Leg das Gerät flach in die Tischmitte: Jeder Spieler bekommt ein Feld, das zu seinem Platz zeigt.
+
+## Öffnen und Verlassen
+- Öffne *MTG* auf dem Startbildschirm (die Apps stehen unter der Bibliothek).
+- Zurück zum Startbildschirm: vom unteren Bildschirmrand nach oben wischen.
+- Das Spiel wird von selbst gespeichert. Wenn du zurückkommst, ist alles wie vorher, auch nachdem das Gerät aus war.
+
+## Die Tasten
+- *HOCH* und *RUNTER* (seitliche Tasten) ändern den ausgewählten Wert um eins.
+- *Aktion* öffnet das Menü und bringt dich aus dem Menü oder den Spielerdetails zurück zum Spielfeld.
+
+# Ein Spiel beginnen
+Drück *Aktion* (oder tippe auf *Menü* in der Mitte des Spielfelds), um das Menü zu öffnen.
+
+- *Spieler*: 2, 3, 4 oder 5.
+- *Startleben*: 20, 30 oder 40.
+- *Sitzordnung bei 4*: nur bei 4 Spielern zu sehen. *2-2* setzt je zwei Spieler an jede lange Seite. *1-2-1* setzt je einen Spieler an jedes Ende und je einen an jede lange Seite. Die Sitzordnung gilt sofort, auch im laufenden Spiel.
+- *Neues Spiel* startet ein neues Spiel mit diesen Einstellungen. Die Spielernamen bleiben erhalten.
+
+## Wer beginnt
+Nach *Neues Spiel* wird ein zufälliger Spieler als Startspieler gewählt. Sein Feld zeigt oben in der Ecke *Beginnt*, bis zum ersten Tippen, Tastendruck oder zur ersten Geste.
+
+# Leben ändern
+- Tippe auf das Feld eines Spielers, um es auszuwählen. Das ausgewählte Feld hat einen dicken Rahmen und zeigt *-* und *+*.
+- Tippe auf das linke Drittel des ausgewählten Feldes für -1, auf das rechte Drittel für +1.
+- *HOCH* und *RUNTER* ändern das Leben des ausgewählten Spielers um eins.
+- Wisch irgendwo auf dem Bildschirm nach oben oder unten: oben ist +1, unten -1, aus Sicht des ausgewählten Spielers.
+- Mal irgendwo auf dem Bildschirm einen Kreis: Jede volle Runde im Uhrzeigersinn ist +1, gegen den Uhrzeigersinn -1.
+- Mit *zwei Fingern* zählen Wischen und Kreise in Zehnerschritten.
+
+Wo auf dem Bildschirm du eine Geste machst, ist egal: Sie ändert immer den ausgewählten Wert.
+
+# Marker
+Neben dem Leben zählt die App Gift, Kommandeursteuer, Tempo, Energie, Erfahrung und Strahlung, dazu die Marker Monarch und Initiative.
+
+- Ein Marker, der nicht null ist, erscheint als kleines Abzeichen mit Symbol auf dem Feld des Spielers. Gift ist ein Kreis mit einem senkrechten Strich.
+- Tippe auf ein Abzeichen, um es auszuwählen (es wird schwarz). Jetzt ändern *HOCH*/*RUNTER*, Wischen und Kreise diesen Marker statt des Lebens.
+- Tippe noch einmal auf das Abzeichen oder auf eine andere Stelle des Feldes, um wieder das Leben zu ändern.
+- Die Kommandeursteuer zählt in Zweierschritten. Tempo geht bis 4.
+- Neue Marker fügst du in den Spielerdetails hinzu (siehe unten).
+
+## Monarch und Initiative
+- Wähl das Abzeichen aus und tippe dann auf das Feld eines anderen Spielers: Der Marker wandert zu diesem Spieler und ist nicht mehr ausgewählt.
+- Ist der Marker ausgewählt, geben *HOCH* und *RUNTER* ihn Platz für Platz um den Tisch weiter. Er bleibt dabei ausgewählt. Ausgeschiedene Spieler werden übersprungen.
+
+# Kommandeurschaden
+Jedes Feld hat unten rechts eine kleine Karte des Tisches. Jedes Kästchen steht für einen Spieler, an derselben Stelle wie sein Platz, und zeigt, wie viel Kommandeurschaden dieser Spieler vom Kommandeur jenes Spielers erhalten hat. Dein eigenes Kästchen hat einen dickeren Rahmen: Es zählt Schaden von deinem eigenen Kommandeur, zum Beispiel nachdem er gestohlen wurde.
+
+- Tippe auf ein Kästchen, um es auszuwählen, und ändere es dann wie jeden anderen Wert (Tasten, Wischen, Kreise).
+- Tippe noch einmal darauf, um wieder das Leben zu ändern.
+
+# Ausgeschieden
+Ein Spieler wird als *RAUS* markiert, wenn sein Leben 0 oder weniger ist, er 10 oder mehr Gift hat oder 21 oder mehr Schaden von einem Kommandeur erhalten hat. Die Werte bleiben änderbar, ein Fehler ist also schnell korrigiert.
+
+# Spielerdetails
+Tippe auf den Namen eines Spielers oder halte sein Feld gedrückt, um seine Details zu öffnen. Die Seite ist zu diesem Spieler gedreht.
+
+- *Leben*: Tasten -5, -1, +1, +5.
+- Je eine Zeile pro Marker mit -1 und +1.
+- *Kommandeurschaden*: dieselbe Tischkarte wie auf dem Feld, nur größer.
+- *Monarch* und *Initiative*: tippen, um dem Spieler den Marker zu geben, noch einmal tippen, um ihn wegzunehmen.
+- Tippe auf eine Zeile (oder ein Kästchen der Karte), um sie auszuwählen. *HOCH*/*RUNTER*, Wischen und Kreise ändern sie dann.
+- *Fertig* bringt dich zurück zum Spielfeld.
+
+## Namen
+Tippe oben in den Details auf den unterstrichenen Namen. Eine Tastatur öffnet sich, zum Spieler gedreht. Gib den Namen ein und bestätige. Ein leerer Name setzt den Standard zurück (S1 bis S5).
+
+# Tipps
+- Wenn scheinbar nichts reagiert, schau, was ausgewählt ist: Ein schwarzes Abzeichen oder Kästchen fängt *HOCH*/*RUNTER* und die Gesten ab.
+- E-Ink braucht einen Moment zum Neuzeichnen. Gib ihm einen Augenblick, bevor du den neuen Wert prüfst.
+- Wenn der Bildschirm nach einer Weile aus ist, drück *Aktion*, um ihn zu wecken.
