@@ -1,0 +1,72 @@
+# Getting started
+The life counter keeps track of life, counters and commander damage for 2 to 5 players. Lay the device flat in the middle of the table: every player gets a field that faces their seat.
+
+## Opening and leaving
+- Open *MTG* from the home screen (the apps are listed below the library).
+- To go back to the home screen, swipe up from the bottom edge of the screen.
+- The game is saved on its own. When you come back, everything is as you left it, even after the device was off.
+
+## The buttons
+- *UP* and *DOWN* (side buttons) change the selected value by one.
+- *Action* opens the menu, and from the menu or a player's details brings you back to the board.
+
+# Starting a game
+Press *Action* (or tap *Menu* in the middle of the board) to open the menu.
+
+- *Players*: 2, 3, 4 or 5.
+- *Starting life*: 20, 30 or 40.
+- *Seating for 4*: only shown for 4 players. *2-2* puts two players on each long side. *1-2-1* puts one player at each end and one on each long side. The seating changes right away, also for a running game.
+- *New game* starts a new game with these settings. Player names are kept.
+
+## Who starts
+After *New game* a random player is chosen to start. Their field shows *Starts* in the top corner until the first tap, button press or gesture.
+
+# Changing life
+- Tap a player's field to select it. The selected field has a thick frame and shows *-* and *+*.
+- Tap the left third of the selected field for -1, the right third for +1.
+- *UP* and *DOWN* change the selected player's life by one.
+- Swipe up or down anywhere on the screen: up is +1, down is -1, as seen by the selected player.
+- Draw a circle anywhere on the screen: each full turn clockwise is +1, counterclockwise -1.
+- With *two fingers*, swipes and circles count 10 at a time.
+
+Gestures do not care where on the screen you draw them: they always change the selected value.
+
+# Counters
+Besides life the app tracks poison, commander tax, speed, energy, experience and rad, and the monarch and initiative markers.
+
+- A counter that is not zero shows as a small badge with an icon on the player's field. Poison is a circle with a vertical line.
+- Tap a badge to select it (it turns black). Now *UP*/*DOWN*, swipes and circles change that counter instead of life.
+- Tap the badge again, or another part of the field, to go back to life.
+- Commander tax counts in steps of 2. Speed goes up to 4.
+- New counters are added on the player's details page (see below).
+
+## Monarch and initiative
+- Select the marker badge, then tap another player's field: the marker moves to that player and is no longer selected.
+- With the marker selected, *UP* and *DOWN* pass it around the table, one seat at a time. It stays selected. Players who are out are skipped.
+
+# Commander damage
+Every field has a small map of the table in the lower right corner. Each box stands for one player, in the same place as their seat, and shows how much commander damage this player has taken from that player's commander. Your own box has a thicker frame: it counts damage from your own commander, for example after a steal effect.
+
+- Tap a box to select it, then change it like any other value (buttons, swipes, circles).
+- Tap it again to go back to life.
+
+# Out of the game
+A player is marked *OUT* when their life is 0 or less, they have 10 or more poison, or they have taken 21 or more damage from one commander. The values stay editable, so a mistake is easy to undo.
+
+# Player details
+Tap a player's name, or press and hold their field, to open their details. The page is turned toward that player.
+
+- *Life*: buttons -5, -1, +1, +5.
+- One row per counter with -1 and +1.
+- *Commander damage*: the same table map as on the field, larger.
+- *Monarch* and *Initiative*: tap to give the marker to this player, tap again to take it away.
+- Tap a row (or a box of the map) to select it. *UP*/*DOWN*, swipes and circles then change it.
+- *Done* goes back to the board.
+
+## Names
+Tap the underlined name at the top of the details page. A keyboard opens, turned toward the player. Type the name and confirm. An empty name goes back to the default (P1 to P5).
+
+# Tips
+- When nothing seems to react, check what is selected: a black badge or box catches *UP*/*DOWN* and the gestures.
+- E-ink needs a moment to redraw. Give it a moment before you check the new value.
+- If the screen is shut off after a while, press *Action* to wake it.
