@@ -1,0 +1,17 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: fennsorenn/sticky-sdk/.github/workflows/app-release.yml@v1.0.1
+    with:
+      app: mtg
+      name_de: MTG
+      name_en: MTG
+      sdk_ref: v1.0.1
